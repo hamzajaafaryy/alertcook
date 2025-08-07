@@ -1,21 +1,41 @@
-const fetchPickups = async () => {
+// api/proxy.js
+const axios = require('axios');
+
+module.exports = async (req, res) => {
+  const { endpoint } = req.query;
+
+  const urls = {
+    pickups: 'https://rest.livo.ma/pickups',
+    orders: 'https://rest.livo.ma/orders'
+  };
+
+  const url = urls[endpoint];
+  if (!url) {
+    return res.status(400).json({ error: 'Missing or invalid endpoint. Use ?endpoint=pickups or orders' });
+  }
+
   try {
-    const url = new URL('/api/proxy', window.location.origin);
-    url.searchParams.append('endpoint', 'pickups');
-    url.searchParams.append('_skip', '0');
-    url.searchParams.append('_limit', '1000000');
-    url.searchParams.append('status', 'fulfilled');
-    url.searchParams.append('_sort', '-timestamps.updated');
+    const response = await axios.get(url, {
+      params: req.query,
+      headers: {
+        'User-Agent': req.headers['user-agent'] || 'Vercel-Proxy',
+        'Accept': req.headers.accept || '*/*',
+        'Referer': 'https://my.livo.ma/',
+        'Origin': 'https://my.livo.ma'
+      }
+    });
 
-    const response = await fetch(url);
-    const data = await response.json();
+    // Forward success response
+    res.status(200).json(response.data);
+  } catch (error) {
+    console.error('Proxy Error:', error.message);
+    console.error('Status:', error.response?.status);
+    console.error('Data:', error.response?.data);
 
-    if (data.data?.data) {
-      setFulfilledPickups(data.data.data);
-    } else {
-      setFulfilledPickups([]);
-    }
-  } catch (err) {
-    console.error('Fetch pickups error:', err);
+    res.status(error.response?.status || 500).json({
+      error: 'Proxy failed',
+      status: error.response?.status,
+      message: error.message
+    });
   }
 };

@@ -12,14 +12,14 @@ const SmartStockAlert = () => {
   const [brandFilter, setBrandFilter] = useState('');
   const [productFilter, setProductFilter] = useState('');
 
-  // 🔔 Audio for alerts
+  // 🔔 Audio ref for alerts
   const audioRef = useRef(null);
 
-  // 🌐 Fetch stock directly from Google Sheets (FREE)
+  // 🌐 Fetch stock from Google Sheets (FREE)
   const fetchStock = async () => {
     const SHEET_ID = '1t7ZqYS90wtiYn7R32PyKjnWo0cdsGxAndO239RgPNLc';
     const API_KEY = 'AIzaSyAftrTpF9YkPw2L7sTPH_tEbH2MfR0z82k';
-    const RANGE = 'Sheet1!A:D'; // Product Name, Brand Name, Quantity, Entry Date
+    const RANGE = 'Sheet1!A:D';
 
     const url = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${RANGE}?key=${API_KEY}`;
 
@@ -66,50 +66,52 @@ const SmartStockAlert = () => {
       setError('Failed to load stock from Google Sheet');
     }
   };
-const fetchPickups = async () => {
-  try {
-    const url = new URL('/api/proxy', window.location.origin);
-    url.searchParams.append('endpoint', 'pickups');
-    url.searchParams.append('_skip', '0');
-    url.searchParams.append('_limit', '1000000');
-    url.searchParams.append('status', 'fulfilled');
-    url.searchParams.append('_sort', '-timestamps.updated');
 
-    const response = await fetch(url);
-    const data = await response.json();
+  // 📦 Fetch fulfilled pickups via proxy
+  const fetchPickups = async () => {
+    try {
+      const url = new URL('/api/proxy', window.location.origin);
+      url.searchParams.append('endpoint', 'pickups');
+      url.searchParams.append('_skip', '0');
+      url.searchParams.append('_limit', '1000000');
+      url.searchParams.append('status', 'fulfilled');
+      url.searchParams.append('_sort', '-timestamps.updated');
 
-    if (data.data?.data) {
-      setFulfilledPickups(data.data.data);
-    } else {
-      setFulfilledPickups([]);
+      const response = await fetch(url);
+      const data = await response.json();
+
+      if (data.data?.data) {
+        setFulfilledPickups(data.data.data);
+      } else {
+        setFulfilledPickups([]);
+      }
+    } catch (err) {
+      console.error('Fetch pickups error:', err);
     }
-  } catch (err) {
-    console.error('Fetch pickups error:', err);
-  }
-};
+  };
 
-  // 📥 Fetch awaiting pickup orders via proxy
+  // 📥 Fetch awaiting pickup orders
   const fetchAwaitingOrders = async () => {
-  try {
-    const url = new URL('/api/proxy', window.location.origin);
-    url.searchParams.append('endpoint', 'orders');
-    url.searchParams.append('_skip', '0');
-    url.searchParams.append('_limit', '10000');
-    url.searchParams.append('status', 'awaiting%20pickup');
-    url.searchParams.append('_sort', '-timestamps.updated');
+    try {
+      const url = new URL('/api/proxy', window.location.origin);
+      url.searchParams.append('endpoint', 'orders');
+      url.searchParams.append('_skip', '0');
+      url.searchParams.append('_limit', '10000');
+      url.searchParams.append('status', 'awaiting%20pickup');
+      url.searchParams.append('_sort', '-timestamps.updated');
 
-    const response = await fetch(url);
-    const data = await response.json();
+      const response = await fetch(url);
+      const data = await response.json();
 
-    if (data.data?.data) {
-      setAwaitingOrders(data.data.data);
-    } else {
-      setAwaitingOrders([]);
+      if (data.data?.data) {
+        setAwaitingOrders(data.data.data);
+      } else {
+        setAwaitingOrders([]);
+      }
+    } catch (err) {
+      console.error('Fetch awaiting orders error:', err);
     }
-  } catch (err) {
-    console.error('Fetch awaiting orders error:', err);
-  }
-};
+  };
 
   // 🧮 Normalize strings
   const normalize = (str) => str?.trim().toLowerCase() || '';
@@ -132,7 +134,7 @@ const fetchPickups = async () => {
         await Promise.all([fetchStock(), fetchPickups(), fetchAwaitingOrders()]);
       };
       loadData();
-    }, 30000); // 30 seconds
+    }, 30000);
     return () => clearInterval(interval);
   }, []);
 
@@ -144,7 +146,6 @@ const fetchPickups = async () => {
       .map(item => {
         const key = `${normalize(item.productName)}|${normalize(item.brandName)}`;
 
-        // ✅ Only pickups after entry date
         const totalPicked = fulfilledPickups
           .filter(pickup => {
             const pickupDate = new Date(pickup.timestamps.fulfilled || pickup.timestamps.updated);
@@ -160,7 +161,6 @@ const fetchPickups = async () => {
               .reduce((pSum, p) => pSum + (p.quantity || 0), 0);
           }, 0);
 
-        // ✅ Total awaiting
         const awaiting = awaitingOrders
           .filter(order => {
             const orderBrand = order.client?.brand?.name;
@@ -255,10 +255,9 @@ const fetchPickups = async () => {
   // 🔔 Play sound every 30 minutes
   useEffect(() => {
     const interval = setInterval(() => {
-      console.log('⏰ Playing alert sound (every 30 min)');
       if (audioRef.current) {
         audioRef.current.play().catch(err => {
-          console.warn('Audio play failed (user may not have interacted yet):', err);
+          console.warn('Audio play failed:', err);
         });
       }
     }, 30 * 60 * 1000); // 30 minutes
@@ -273,7 +272,7 @@ const fetchPickups = async () => {
     <div className="smart-stock-alert">
       <h2>🚨 Smart Stock Alert & Manque Produit</h2>
 
-      {/* Hidden alert sound */}
+      {/* Hidden audio */}
       <audio ref={audioRef} src="/alert.mp3" preload="auto" />
 
       {/* Filters */}
