@@ -66,52 +66,50 @@ const SmartStockAlert = () => {
       setError('Failed to load stock from Google Sheet');
     }
   };
+const fetchPickups = async () => {
+  try {
+    const url = new URL('/api/proxy', window.location.origin);
+    url.searchParams.append('endpoint', 'pickups');
+    url.searchParams.append('_skip', '0');
+    url.searchParams.append('_limit', '1000000');
+    url.searchParams.append('status', 'fulfilled');
+    url.searchParams.append('_sort', '-timestamps.updated');
 
-  // 📦 Fetch fulfilled pickups via Vercel proxy
-  const fetchPickups = async () => {
-    try {
-      const url = new URL('/api/proxy', window.location.origin);
-      url.searchParams.append('endpoint', 'pickups');
-      url.searchParams.append('_skip', '0');
-      url.searchParams.append('_limit', '1000000');
-      url.searchParams.append('status', 'fulfilled');
-      url.searchParams.append('_sort', '-timestamps.updated');
+    const response = await fetch(url);
+    const data = await response.json();
 
-      const response = await fetch(url);
-      const data = await response.json();
-
-      if (data.data?.data) {
-        setFulfilledPickups(data.data.data);
-      } else {
-        setFulfilledPickups([]);
-      }
-    } catch (err) {
-      console.error('Fetch pickups error:', err);
+    if (data.data?.data) {
+      setFulfilledPickups(data.data.data);
+    } else {
+      setFulfilledPickups([]);
     }
-  };
+  } catch (err) {
+    console.error('Fetch pickups error:', err);
+  }
+};
 
   // 📥 Fetch awaiting pickup orders via proxy
   const fetchAwaitingOrders = async () => {
-    try {
-      const url = new URL('/api/proxy', window.location.origin);
-      url.searchParams.append('endpoint', 'orders');
-      url.searchParams.append('_skip', '0');
-      url.searchParams.append('_limit', '10000');
-      url.searchParams.append('status', 'awaiting%20pickup');
-      url.searchParams.append('_sort', '-timestamps.updated');
+  try {
+    const url = new URL('/api/proxy', window.location.origin);
+    url.searchParams.append('endpoint', 'orders');
+    url.searchParams.append('_skip', '0');
+    url.searchParams.append('_limit', '10000');
+    url.searchParams.append('status', 'awaiting%20pickup');
+    url.searchParams.append('_sort', '-timestamps.updated');
 
-      const response = await fetch(url);
-      const data = await response.json();
+    const response = await fetch(url);
+    const data = await response.json();
 
-      if (data.data?.data) {
-        setAwaitingOrders(data.data.data);
-      } else {
-        setAwaitingOrders([]);
-      }
-    } catch (err) {
-      console.error('Fetch awaiting orders error:', err);
+    if (data.data?.data) {
+      setAwaitingOrders(data.data.data);
+    } else {
+      setAwaitingOrders([]);
     }
-  };
+  } catch (err) {
+    console.error('Fetch awaiting orders error:', err);
+  }
+};
 
   // 🧮 Normalize strings
   const normalize = (str) => str?.trim().toLowerCase() || '';
