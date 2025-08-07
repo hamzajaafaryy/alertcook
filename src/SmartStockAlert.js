@@ -19,7 +19,7 @@ const SmartStockAlert = () => {
   const fetchStock = async () => {
     const SHEET_ID = '1t7ZqYS90wtiYn7R32PyKjnWo0cdsGxAndO239RgPNLc';
     const API_KEY = 'AIzaSyAftrTpF9YkPw2L7sTPH_tEbH2MfR0z82k';
-    const RANGE = 'Sheet1!A:D'; // Columns: Product Name, Brand Name, Quantity, Entry Date
+    const RANGE = 'Sheet1!A:D'; // Product Name, Brand Name, Quantity, Entry Date
 
     const url = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${RANGE}?key=${API_KEY}`;
 
@@ -33,7 +33,7 @@ const SmartStockAlert = () => {
       }
 
       const rows = data.values;
-      const headers = rows[0]; // First row = headers
+      const headers = rows[0];
 
       const mapped = rows.slice(1).map(row => {
         const item = {};
@@ -41,7 +41,6 @@ const SmartStockAlert = () => {
           item[headers[i]] = cell;
         });
 
-        // Parse Entry Date (DD/MM/YYYY)
         const entryDateStr = item['Entry Date'];
         let entryDate = null;
         if (entryDateStr) {
@@ -68,35 +67,53 @@ const SmartStockAlert = () => {
     }
   };
 
-  // 📦 Fetch fulfilled pickups
+  // 📦 Fetch fulfilled pickups via Vercel proxy
   const fetchPickups = async () => {
     try {
-      const response = await fetch(
-        'https://rest.livo.ma/pickups?_skip=0&_limit=1000000&status=fulfilled&_sort=-timestamps.updated',
-        { credentials: 'include' }
-      );
-      const result = await response.json();
-      setFulfilledPickups(result.data?.data || []);
+      const url = new URL('/api/proxy', window.location.origin);
+      url.searchParams.append('endpoint', 'pickups');
+      url.searchParams.append('_skip', '0');
+      url.searchParams.append('_limit', '1000000');
+      url.searchParams.append('status', 'fulfilled');
+      url.searchParams.append('_sort', '-timestamps.updated');
+
+      const response = await fetch(url);
+      const data = await response.json();
+
+      if (data.data?.data) {
+        setFulfilledPickups(data.data.data);
+      } else {
+        setFulfilledPickups([]);
+      }
     } catch (err) {
       console.error('Fetch pickups error:', err);
     }
   };
 
-  // 📥 Fetch awaiting pickup orders
+  // 📥 Fetch awaiting pickup orders via proxy
   const fetchAwaitingOrders = async () => {
     try {
-      const response = await fetch(
-        'https://rest.livo.ma/orders?_skip=0&_limit=10000&status=awaiting%20pickup&_sort=-timestamps.updated',
-        { credentials: 'include' }
-      );
-      const result = await response.json();
-      setAwaitingOrders(result.data?.data || []);
+      const url = new URL('/api/proxy', window.location.origin);
+      url.searchParams.append('endpoint', 'orders');
+      url.searchParams.append('_skip', '0');
+      url.searchParams.append('_limit', '10000');
+      url.searchParams.append('status', 'awaiting%20pickup');
+      url.searchParams.append('_sort', '-timestamps.updated');
+
+      const response = await fetch(url);
+      const data = await response.json();
+
+      if (data.data?.data) {
+        setAwaitingOrders(data.data.data);
+      } else {
+        setAwaitingOrders([]);
+      }
     } catch (err) {
       console.error('Fetch awaiting orders error:', err);
     }
   };
 
-  // 🧮 Normalize strings for matching
+  // 🧮 Normalize strings
   const normalize = (str) => str?.trim().toLowerCase() || '';
 
   // 🔁 Load data on mount
@@ -118,7 +135,6 @@ const SmartStockAlert = () => {
       };
       loadData();
     }, 30000); // 30 seconds
-
     return () => clearInterval(interval);
   }, []);
 
@@ -164,7 +180,7 @@ const SmartStockAlert = () => {
               .reduce((pSum, p) => pSum + (p.quantity || 0), 0);
           }, 0);
 
-        let bgColor = '#d1e7dd'; // 🟢 Light green (fully picked)
+        let bgColor = '#d1e7dd'; // 🟢 Green
         let message = '🟢 Fully picked — no shortage';
 
         if (awaiting > 0) {
@@ -230,7 +246,6 @@ const SmartStockAlert = () => {
         }
         return acc;
       }, [])
-      // Only show if awaiting > 0
       .filter(item => item.awaiting > 0)
       .filter(item => {
         if (brandFilter && !item.brandName.toLowerCase().includes(brandFilter.toLowerCase())) return false;
@@ -239,15 +254,19 @@ const SmartStockAlert = () => {
       });
   }, [stockData, fulfilledPickups, awaitingOrders, brandFilter, productFilter]);
 
-  // 🔔 Sound alert if red card exists
+  // 🔔 Play sound every 30 minutes
   useEffect(() => {
-    if (!alertCards.length) return;
+    const interval = setInterval(() => {
+      console.log('⏰ Playing alert sound (every 30 min)');
+      if (audioRef.current) {
+        audioRef.current.play().catch(err => {
+          console.warn('Audio play failed (user may not have interacted yet):', err);
+        });
+      }
+    }, 30 * 60 * 1000); // 30 minutes
 
-    const hasRedAlert = alertCards.some(card => card.bgColor === '#f8d7da');
-    if (hasRedAlert && audioRef.current) {
-      audioRef.current.play().catch(err => console.warn('Audio play failed:', err));
-    }
-  }, [alertCards]);
+    return () => clearInterval(interval);
+  }, []);
 
   if (loading) return <div className="loading">>Loading data...</div>;
   if (error) return <div className="error">{error}</div>;
@@ -257,7 +276,8 @@ const SmartStockAlert = () => {
       <h2>🚨 Smart Stock Alert & Manque Produit</h2>
 
       {/* Hidden alert sound */}
-<audio ref={audioRef} src="/alert.mp3" preload="auto"></audio>
+      <audio ref={audioRef} src="/alert.mp3" preload="auto" />
+
       {/* Filters */}
       <div className="filters">
         <div className="filter-group">
